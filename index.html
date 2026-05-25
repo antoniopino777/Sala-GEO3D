@@ -1,0 +1,1125 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Laboratorio 3D - Geometría Vectorial</title>
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #000;
+            user-select: none;
+        }
+        #blocker {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0,0,0,0.7);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            color: white;
+            z-index: 20;
+        }
+        #instructions {
+            text-align: center;
+            background: rgba(20, 20, 20, 0.95);
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 4px 30px rgba(0,0,0,0.8);
+            max-width: 850px;
+            border: 1px solid #333;
+        }
+        h1 { color: #4CAF50; margin-top: 0; margin-bottom: 15px;}
+        p { font-size: 15px; line-height: 1.4; color: #ccc; margin-bottom: 20px;}
+        .controls-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            margin-top: 15px;
+            text-align: left;
+            background: rgba(255,255,255,0.05);
+            padding: 20px;
+            border-radius: 8px;
+            font-size: 14px;
+        }
+        .key {
+            background: #fff;
+            color: #000;
+            padding: 3px 6px;
+            border-radius: 4px;
+            font-weight: bold;
+            font-family: monospace;
+        }
+        #crosshair {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 16px;
+            height: 16px;
+            transform: translate(-50%, -50%);
+            pointer-events: none;
+            z-index: 5;
+        }
+        #crosshair::before, #crosshair::after {
+            content: '';
+            position: absolute;
+            background: #000000;
+        }
+        #crosshair::before { top: 7px; left: 0; width: 16px; height: 2px; }
+        #crosshair::after { top: 0; left: 7px; width: 2px; height: 16px; }
+
+        #inventory {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            flex-direction: row;
+            gap: 10px;
+            z-index: 10;
+        }
+        .slot {
+            width: 65px;
+            height: 65px;
+            background: rgba(20, 20, 20, 0.85);
+            border: 3px solid #555;
+            border-radius: 12px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            transition: all 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            box-shadow: 0 4px 10px rgba(0,0,0,0.5);
+        }
+        .slot.active {
+            border-color: #4CAF50;
+            background: rgba(40, 80, 40, 0.9);
+            transform: scale(1.15) translateY(-10px);
+            box-shadow: 0 8px 20px rgba(76, 175, 80, 0.4);
+        }
+        .slot-icon {
+            font-size: 28px;
+            margin-bottom: 2px;
+            filter: drop-shadow(2px 2px 2px rgba(0,0,0,0.5));
+        }
+        .slot-num {
+            position: absolute;
+            top: -10px;
+            left: -10px;
+            background: #fff;
+            color: #000;
+            width: 20px;
+            height: 20px;
+            font-size: 13px;
+            border-radius: 5px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            border: 2px solid #555;
+        }
+        .slot-name {
+            font-size: 9px;
+            color: #ddd;
+            font-weight: bold;
+            text-transform: uppercase;
+        }
+        
+        #start-btn {
+            margin-top: 25px;
+            font-weight: bold;
+            color: #4CAF50;
+            cursor: pointer;
+            font-size: 18px;
+            padding: 12px 25px;
+            border: 2px solid #4CAF50;
+            border-radius: 8px;
+            display: inline-block;
+            transition: all 0.3s;
+        }
+    </style>
+</head>
+<body>
+    <div id="blocker">
+        <div id="instructions">
+            <h1>Laboratorio Físico: Vectores y Espacio 3D</h1>
+            <p>Construye, escala y experimenta con la geometría en el aula.</p>
+            <div class="controls-grid">
+                <div><span class="key">W A S D</span> - Caminar</div>
+                <div><span class="key">Espacio</span> - Saltar</div>
+                <div><span class="key">1-6</span> - Cambiar herramienta</div>
+                <div><span class="key">Clic Izq.</span> - Usar herramienta</div>
+                <div><span class="key">X / Supr</span> - Eliminar objeto o vector</div>
+                <div><span class="key">M + 1/2/3</span> - Cambiar fondo de la pizarra</div>
+                <div><span class="key">N</span> - Mostrar/Ocultar rastreo de vehículos</div>
+                <div><span class="key">Avión (4), Auto (5), Lana (6)</span> - Clic 1 origen, Clic 2 destino.</div>
+            </div>
+            <p id="start-btn">
+                Entrar al Aula
+            </p>
+        </div>
+    </div>
+    
+    <div id="crosshair"></div>
+
+    <!-- Inventario con Iconos -->
+    <div id="inventory">
+        <div id="slot-1" class="slot active"><span class="slot-num">1</span><span class="slot-icon">✋</span><span class="slot-name">Mover</span></div>
+        <div id="slot-2" class="slot"><span class="slot-num">2</span><span class="slot-icon">🖍️</span><span class="slot-name">Plumón</span></div>
+        <div id="slot-3" class="slot"><span class="slot-num">3</span><span class="slot-icon">🧽</span><span class="slot-name">Borrador</span></div>
+        <div id="slot-4" class="slot"><span class="slot-num">4</span><span class="slot-icon">✈️</span><span class="slot-name">Avión</span></div>
+        <div id="slot-5" class="slot"><span class="slot-num">5</span><span class="slot-icon">🚗</span><span class="slot-name">Auto</span></div>
+        <div id="slot-6" class="slot"><span class="slot-num">6</span><span class="slot-icon">🧵</span><span class="slot-name">Lana</span></div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/PointerLockControls.js"></script>
+
+    <script>
+        // --- Variables Globales ---
+        let camera, scene, renderer, controls;
+        let staticHitboxes = []; 
+        let draggableObjects = []; 
+        let walkables = [];
+        let raycaster;
+        let dropGuide; 
+
+        // Físicas del jugador
+        let moveForward = false, moveBackward = false, moveLeft = false, moveRight = false, canJump = false;
+        let isMPressed = false;
+        let showVehicleDots = true; // Toggle para mostrar puntos en pizarra
+        let prevTime = performance.now();
+        const velocity = new THREE.Vector3();
+        const direction = new THREE.Vector3();
+        const ROOM_SIZE = 20;
+        const WALL_HEIGHT = 5;
+
+        // Herramientas
+        let currentTool = 1;
+        let isMouseDown = false;
+        let grabbedObject = null;
+        
+        // Pizarra Multicapa y 3D Interactivo
+        let interactiveBoard = null;
+        let bgCanvas, drawCanvas, vectorCanvas, canvasBoard, ctxBoard, textureBoard;
+        let lastDrawUv = null;
+        let boardMode = 1;
+        let drawnVectors = [];
+        
+        // Variables para mover el plano 3D
+        let boardYaw = -Math.PI / 6;
+        let boardPitch = Math.PI / 8;
+
+        // Herramientas de Vehículos y Vectores
+        let airplanes = [];
+        let airplaneStartPoint = null, airplaneMarker = null;
+
+        let cars = [];
+        let carStartPoint = null, carMarker = null;
+        
+        let vectorStartPoint = null, vectorMarker = null;
+
+        window.onload = function() {
+            init();
+            animate();
+        };
+
+        function init() {
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x222222);
+            camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+            camera.position.y = 1.6;
+
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setPixelRatio(window.devicePixelRatio);
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            document.body.appendChild(renderer.domElement);
+
+            scene.add(new THREE.AmbientLight(0xffffff, 0.7));
+            const dirLight = new THREE.DirectionalLight(0xffffff, 0.5);
+            dirLight.position.set(10, 15, 10);
+            scene.add(dirLight);
+
+            controls = new THREE.PointerLockControls(camera, document.body);
+            const blocker = document.getElementById('blocker');
+            const startBtn = document.getElementById('start-btn');
+            
+            startBtn.addEventListener('click', () => controls.lock());
+            controls.addEventListener('lock', () => blocker.style.display = 'none');
+            controls.addEventListener('unlock', () => {
+                blocker.style.display = 'flex';
+                startBtn.style.pointerEvents = 'none';
+                startBtn.style.opacity = '0.5';
+                startBtn.innerText = 'Espera un momento...';
+                setTimeout(() => {
+                    startBtn.style.pointerEvents = 'auto';
+                    startBtn.style.opacity = '1';
+                    startBtn.innerText = 'Entrar al Aula';
+                }, 1500); 
+            });
+            scene.add(controls.getObject());
+            raycaster = new THREE.Raycaster();
+
+            // --- GUÍA DE CAÍDA (Drop Guide) ---
+            dropGuide = new THREE.Mesh(
+                new THREE.RingGeometry(0.3, 0.4, 32),
+                new THREE.MeshBasicMaterial({ color: 0x00ff00, transparent: true, opacity: 0.7, side: THREE.DoubleSide })
+            );
+            dropGuide.rotation.x = -Math.PI / 2;
+            dropGuide.visible = false;
+            scene.add(dropGuide);
+
+            buildRoom();
+            buildWhiteboard();
+            buildDesks();
+            buildMathAxes();
+
+            setupInputListeners();
+            window.addEventListener('resize', onWindowResize);
+        }
+
+        function setupInputListeners() {
+            document.addEventListener('keydown', (event) => {
+                switch (event.code) {
+                    case 'ArrowUp': case 'KeyW': moveForward = true; break;
+                    case 'ArrowLeft': case 'KeyA': moveLeft = true; break;
+                    case 'ArrowDown': case 'KeyS': moveBackward = true; break;
+                    case 'ArrowRight': case 'KeyD': moveRight = true; break;
+                    case 'Space': if (canJump) { velocity.y += 7; canJump = false; } break;
+                    case 'KeyM': isMPressed = true; break; 
+                    case 'KeyN': showVehicleDots = !showVehicleDots; refreshBoard(); break; // Toggle puntos
+                    
+                    case 'Digit1': if(isMPressed) setBoardMode(1); else setTool(1); break;
+                    case 'Digit2': if(isMPressed) setBoardMode(2); else setTool(2); break;
+                    case 'Digit3': if(isMPressed) setBoardMode(3); else setTool(3); break;
+                    case 'Digit4': if(!isMPressed) setTool(4); break;
+                    case 'Digit5': if(!isMPressed) setTool(5); break;
+                    case 'Digit6': if(!isMPressed) setTool(6); break;
+                    
+                    case 'KeyX': case 'Delete': case 'Backspace': 
+                        deleteTargetObject(); break;
+                }
+            });
+
+            document.addEventListener('keyup', (event) => {
+                switch (event.code) {
+                    case 'ArrowUp': case 'KeyW': moveForward = false; break;
+                    case 'ArrowLeft': case 'KeyA': moveLeft = false; break;
+                    case 'ArrowDown': case 'KeyS': moveBackward = false; break;
+                    case 'ArrowRight': case 'KeyD': moveRight = false; break;
+                    case 'KeyM': isMPressed = false; break;
+                }
+            });
+
+            window.addEventListener('blur', () => isMPressed = false);
+
+            document.addEventListener('mousedown', (event) => {
+                if (!controls.isLocked || event.button !== 0) return;
+                isMouseDown = true;
+                
+                if (currentTool === 1) grabObject();
+                if (currentTool === 4) handleAirplaneTool();
+                if (currentTool === 5) handleCarTool();
+                if (currentTool === 6) handleVectorTool();
+            });
+
+            document.addEventListener('mouseup', () => {
+                isMouseDown = false;
+                if (currentTool === 1 && grabbedObject) releaseObject();
+                lastDrawUv = null; 
+            });
+
+            document.addEventListener('wheel', (event) => {
+                if (!controls.isLocked || boardMode !== 3) return;
+                raycaster.setFromCamera(new THREE.Vector2(0,0), camera);
+                const hits = raycaster.intersectObject(interactiveBoard);
+                if (hits.length > 0) {
+                    if (event.shiftKey) {
+                        boardPitch += event.deltaY * 0.001;
+                        boardPitch = Math.max(-Math.PI/2, Math.min(Math.PI/2, boardPitch));
+                    } else {
+                        boardYaw -= event.deltaY * 0.001;
+                    }
+                    redrawBoardBackground();
+                    refreshBoard();
+                }
+            });
+        }
+
+        function setTool(toolNumber) {
+            currentTool = toolNumber;
+            for(let i=1; i<=6; i++) {
+                const slot = document.getElementById(`slot-${i}`);
+                if(i === toolNumber) slot.classList.add('active');
+                else slot.classList.remove('active');
+            }
+            if (grabbedObject) releaseObject();
+            if (toolNumber !== 4 && airplaneStartPoint) resetAirplaneStart();
+            if (toolNumber !== 5 && carStartPoint) resetCarStart();
+            if (toolNumber !== 6 && vectorStartPoint) resetVectorStart();
+        }
+
+        // ==========================================
+        // CONSTRUCCIÓN DEL ENTORNO
+        // ==========================================
+        function buildRoom() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 2048; canvas.height = 2048;
+            const ctx = canvas.getContext('2d');
+            
+            ctx.fillStyle = '#ffffff'; 
+            ctx.fillRect(0, 0, 2048, 2048);
+            ctx.strokeStyle = '#cccccc'; 
+            ctx.lineWidth = 2;
+            const step = 2048 / 20;
+            
+            for(let i=0; i<=20; i++){
+                ctx.beginPath(); ctx.moveTo(i*step, 0); ctx.lineTo(i*step, 2048); ctx.stroke(); 
+                ctx.beginPath(); ctx.moveTo(0, i*step); ctx.lineTo(2048, i*step); ctx.stroke(); 
+            }
+            
+            ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.font = 'bold 22px Arial'; ctx.fillStyle = '#444444';
+            const center = 10 * step;
+            
+            for(let i=0; i<=20; i++){
+                if(i !== 10) {
+                    const valX = i - 10;
+                    ctx.fillText(valX, i*step, center + 25);
+                    const valZ = 10 - i;
+                    ctx.fillText(valZ, center + 25, i*step);
+                }
+            }
+
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+            
+            const floorGeo = new THREE.PlaneGeometry(ROOM_SIZE, ROOM_SIZE);
+            floorGeo.rotateX(-Math.PI / 2);
+            const floorMat = new THREE.MeshLambertMaterial({ map: tex }); 
+            const floor = new THREE.Mesh(floorGeo, floorMat);
+            scene.add(floor);
+            walkables.push(floor);
+
+            const wallMat = new THREE.MeshLambertMaterial({ color: 0xdddddd });
+            const walls = [
+                { pos: [0, WALL_HEIGHT/2, -ROOM_SIZE/2], rot: [0, 0, 0] }, 
+                { pos: [0, WALL_HEIGHT/2, ROOM_SIZE/2], rot: [0, Math.PI, 0] }, 
+                { pos: [-ROOM_SIZE/2, WALL_HEIGHT/2, 0], rot: [0, Math.PI/2, 0] }, 
+                { pos: [ROOM_SIZE/2, WALL_HEIGHT/2, 0], rot: [0, -Math.PI/2, 0] }  
+            ];
+            walls.forEach(w => {
+                const wall = new THREE.Mesh(new THREE.PlaneGeometry(ROOM_SIZE, WALL_HEIGHT), wallMat);
+                wall.position.set(...w.pos); wall.rotation.set(...w.rot);
+                scene.add(wall);
+                staticHitboxes.push(new THREE.Box3().setFromObject(wall));
+            });
+        }
+
+        // ==========================================
+        // PIZARRA INTERACTIVA MULTICAPA Y 3D
+        // ==========================================
+        function buildWhiteboard() {
+            bgCanvas = document.createElement('canvas'); bgCanvas.width = 1024; bgCanvas.height = 512;
+            drawCanvas = document.createElement('canvas'); drawCanvas.width = 1024; drawCanvas.height = 512;
+            vectorCanvas = document.createElement('canvas'); vectorCanvas.width = 1024; vectorCanvas.height = 512;
+            canvasBoard = document.createElement('canvas'); canvasBoard.width = 1024; canvasBoard.height = 512;
+            ctxBoard = canvasBoard.getContext('2d');
+            
+            redrawBoardBackground(); 
+            refreshBoard();
+
+            textureBoard = new THREE.CanvasTexture(canvasBoard);
+            interactiveBoard = new THREE.Mesh(new THREE.PlaneGeometry(8, 3), new THREE.MeshBasicMaterial({ map: textureBoard }));
+            interactiveBoard.position.set(0, 2, -ROOM_SIZE/2 + 0.1); 
+            scene.add(interactiveBoard);
+            walkables.push(interactiveBoard); 
+        }
+
+        window.setBoardMode = function(mode) {
+            boardMode = mode;
+            redrawBoardBackground();
+            refreshBoard();
+        };
+
+        // Proyección 3D Matemática para la Pizarra
+        function project3D(x3d, y3d, z3d, scale = 20) {
+            let x = x3d;
+            let y = -z3d; // Y matemático es el -Z de ThreeJS
+            let z = y3d;  // Z matemático (Altura) es el Y de ThreeJS
+
+            let x1 = x * Math.cos(boardYaw) - y * Math.sin(boardYaw);
+            let y1 = x * Math.sin(boardYaw) + y * Math.cos(boardYaw);
+
+            let y2 = y1 * Math.cos(boardPitch) - z * Math.sin(boardPitch);
+            let z2 = y1 * Math.sin(boardPitch) + z * Math.cos(boardPitch);
+
+            return { x: 512 + x1 * scale, y: 380 - z2 * scale };
+        }
+
+        function redrawBoardBackground() {
+            const ctx = bgCanvas.getContext('2d');
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, 1024, 512);
+
+            ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+            ctx.fillStyle = '#000000'; ctx.font = 'bold 24px Tahoma';
+
+            if (boardMode === 1) {
+                ctx.fillText('Pizarra Libre', 20, 20);
+            } else if (boardMode === 2) {
+                ctx.fillText('Plano 2D (Suelo Cartesiano)', 20, 20);
+                
+                // Grilla y Ejes 2D
+                ctx.strokeStyle = '#eeeeee'; ctx.lineWidth = 1;
+                for(let i=-10; i<=10; i++) {
+                    ctx.beginPath(); ctx.moveTo(512 - 250, 256 + i*25); ctx.lineTo(512 + 250, 256 + i*25); ctx.stroke();
+                    ctx.beginPath(); ctx.moveTo(512 + i*25, 256 - 250); ctx.lineTo(512 + i*25, 256 + 250); ctx.stroke();
+                }
+                ctx.strokeStyle = '#000000'; ctx.lineWidth = 2;
+                ctx.beginPath(); ctx.moveTo(512 - 250, 256); ctx.lineTo(512 + 250, 256); ctx.stroke(); // X
+                ctx.beginPath(); ctx.moveTo(512, 256 - 250); ctx.lineTo(512, 256 + 250); ctx.stroke(); // Y
+                
+                ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+                ctx.fillStyle = '#ff0000'; ctx.fillText('X', 512 + 260, 245);
+                ctx.fillStyle = '#00ff00'; ctx.fillText('Y', 490, 256 - 260);
+
+                // Números pequeños en ejes alineados a la grilla
+                ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+                ctx.font = '10px Tahoma'; ctx.fillStyle = '#888888';
+                for(let i=-10; i<=10; i++) {
+                    if(i !== 0) {
+                        ctx.fillText(i, 512 + i*25, 256 + 12); // Eje X: Centrado exacto en la línea de X
+                        ctx.fillText(i, 512 + 12, 256 - i*25); // Eje Y: Centrado exacto en la línea de Y
+                    }
+                }
+
+            } else if (boardMode === 3) {
+                ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+                ctx.fillText('Plano Espacial 3D', 20, 20);
+                ctx.fillStyle = '#666666'; ctx.font = '14px Tahoma';
+                ctx.fillText('(Apunta y usa Rueda del Ratón para rotar. Shift+Rueda inclina)', 20, 50);
+
+                // Grilla 3D
+                ctx.strokeStyle = '#e0e0e0'; ctx.lineWidth = 1;
+                for(let i=-5; i<=5; i++) {
+                    let p1 = project3D(-5, 0, -i); let p2 = project3D(5, 0, -i);
+                    ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
+                    let p3 = project3D(i, 0, 5); let p4 = project3D(i, 0, -5);
+                    ctx.beginPath(); ctx.moveTo(p3.x, p3.y); ctx.lineTo(p4.x, p4.y); ctx.stroke();
+                }
+                
+                // Ejes 3D
+                ctx.lineWidth = 3;
+                let o = project3D(0,0,0);
+                let px = project3D(8,0,0); let py = project3D(0,0,-8); let pz = project3D(0,8,0);
+                
+                ctx.strokeStyle = '#ff0000'; ctx.beginPath(); ctx.moveTo(o.x, o.y); ctx.lineTo(px.x, px.y); ctx.stroke();
+                ctx.strokeStyle = '#00ff00'; ctx.beginPath(); ctx.moveTo(o.x, o.y); ctx.lineTo(py.x, py.y); ctx.stroke();
+                ctx.strokeStyle = '#0000ff'; ctx.beginPath(); ctx.moveTo(o.x, o.y); ctx.lineTo(pz.x, pz.y); ctx.stroke();
+                
+                ctx.font = 'bold 20px Tahoma';
+                ctx.fillStyle = '#ff0000'; ctx.fillText('X', px.x+10, px.y-10);
+                ctx.fillStyle = '#00ff00'; ctx.fillText('Y', py.x+10, py.y-10);
+                ctx.fillStyle = '#0000ff'; ctx.fillText('Z', pz.x+10, pz.y-10);
+
+                // Números pequeños en ejes 3D alineados a la grilla
+                ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+                ctx.font = '11px Tahoma'; ctx.fillStyle = '#888888';
+                for(let i=-5; i<=5; i++) {
+                    if(i !== 0) {
+                        let nx = project3D(i, 0, 0); ctx.fillText(i, nx.x, nx.y + 10);
+                        let ny = project3D(0, 0, -i); ctx.fillText(i, ny.x + 10, ny.y); 
+                        let nz = project3D(0, i, 0); ctx.fillText(i, nz.x - 10, nz.y);
+                    }
+                }
+            }
+        }
+
+        function drawDotOnBoard(ctx, pos, color) {
+            ctx.fillStyle = color;
+            ctx.beginPath();
+            if (boardMode === 2) {
+                let sx = 512 + pos.x * 25; let sy = 256 + pos.z * 25;
+                ctx.arc(sx, sy, 4, 0, Math.PI*2);
+            } else if (boardMode === 3) {
+                let p = project3D(pos.x, pos.y, pos.z);
+                ctx.arc(p.x, p.y, 4, 0, Math.PI*2);
+            }
+            ctx.fill();
+        }
+
+        // Función auxiliar para dibujar flechas en el canvas
+        function drawArrow(ctx, sx, sy, ex, ey) {
+            ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(ex, ey); ctx.stroke();
+            const angle = Math.atan2(ey - sy, ex - sx);
+            const headlen = 12;
+            ctx.beginPath();
+            ctx.moveTo(ex, ey);
+            ctx.lineTo(ex - headlen * Math.cos(angle - Math.PI/6), ey - headlen * Math.sin(angle - Math.PI/6));
+            ctx.lineTo(ex - headlen * Math.cos(angle + Math.PI/6), ey - headlen * Math.sin(angle + Math.PI/6));
+            ctx.lineTo(ex, ey);
+            ctx.fill(); ctx.stroke();
+        }
+
+        function refreshBoard() {
+            ctxBoard.clearRect(0, 0, 1024, 512);
+            ctxBoard.drawImage(bgCanvas, 0, 0);
+
+            if (boardMode === 2 || boardMode === 3) {
+                const vCtx = vectorCanvas.getContext('2d');
+                vCtx.clearRect(0, 0, 1024, 512);
+                vCtx.lineWidth = 3;
+
+                // Dibujar Vectores
+                drawnVectors.forEach(v => {
+                    vCtx.strokeStyle = '#ff00ff'; vCtx.fillStyle = '#ff00ff';
+                    if (boardMode === 2) {
+                        let sx = 512 + v.start.x * 25; let sy = 256 + v.start.z * 25; 
+                        let ex = 512 + v.end.x * 25; let ey = 256 + v.end.z * 25;
+                        drawArrow(vCtx, sx, sy, ex, ey);
+                    } else if (boardMode === 3) {
+                        let pStart = project3D(v.start.x, v.start.y, v.start.z);
+                        let pEnd = project3D(v.end.x, v.end.y, v.end.z);
+                        drawArrow(vCtx, pStart.x, pStart.y, pEnd.x, pEnd.y);
+                    }
+                });
+                ctxBoard.drawImage(vectorCanvas, 0, 0);
+
+                // Dibujar puntos en vivo de Vehículos
+                if (showVehicleDots) {
+                    cars.forEach(c => drawDotOnBoard(ctxBoard, c.mesh.position, '#ff0000'));
+                    airplanes.forEach(a => drawDotOnBoard(ctxBoard, a.mesh.position, '#0088ff'));
+                }
+            }
+
+            ctxBoard.drawImage(drawCanvas, 0, 0);
+            if(textureBoard) textureBoard.needsUpdate = true;
+        }
+
+        function drawOnBoard() {
+            if (!interactiveBoard) return;
+            const intersects = getCenterRaycast([interactiveBoard]);
+            if (intersects.length > 0) {
+                const uv = intersects[0].uv;
+                const x = uv.x * canvasBoard.width; const y = (1 - uv.y) * canvasBoard.height; 
+                const dCtx = drawCanvas.getContext('2d');
+                
+                dCtx.lineCap = 'round';
+                if (currentTool === 2) { 
+                    dCtx.globalCompositeOperation = 'source-over';
+                    dCtx.strokeStyle = '#ff0000'; dCtx.fillStyle = '#ff0000';
+                    dCtx.lineWidth = 3; // Plumón más fino
+                } else if (currentTool === 3) { 
+                    dCtx.globalCompositeOperation = 'destination-out';
+                    dCtx.lineWidth = 40;
+                    dCtx.strokeStyle = 'rgba(0,0,0,1)'; dCtx.fillStyle = 'rgba(0,0,0,1)';
+                } else return; 
+
+                if (lastDrawUv) {
+                    dCtx.beginPath(); dCtx.moveTo(lastDrawUv.x, lastDrawUv.y);
+                    dCtx.lineTo(x, y); dCtx.stroke();
+                } else {
+                    dCtx.beginPath(); dCtx.arc(x, y, dCtx.lineWidth/2, 0, Math.PI * 2); dCtx.fill();
+                }
+                lastDrawUv = { x, y }; 
+                refreshBoard();
+            } else lastDrawUv = null;
+        }
+
+        function createFurniture(x, z, isTable) {
+            const group = new THREE.Group();
+            let topMesh; 
+            
+            if (isTable) {
+                topMesh = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.05, 0.6), new THREE.MeshLambertMaterial({ color: 0x8b5a2b }));
+                topMesh.position.y = 0.75;
+                group.add(topMesh);
+                const legGeo = new THREE.CylinderGeometry(0.03, 0.03, 0.75);
+                const legMat = new THREE.MeshLambertMaterial({ color: 0x555555 });
+                [[-0.55,-0.25],[0.55,-0.25],[-0.55,0.25],[0.55,0.25]].forEach(pos => {
+                    const leg = new THREE.Mesh(legGeo, legMat); leg.position.set(pos[0], 0.375, pos[1]); group.add(leg);
+                });
+            } else {
+                topMesh = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.05, 0.4), new THREE.MeshLambertMaterial({ color: 0x1f3b4d }));
+                topMesh.position.y = 0.45;
+                group.add(topMesh);
+                const back = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.35, 0.05), new THREE.MeshLambertMaterial({ color: 0x1f3b4d }));
+                back.position.set(0, 0.65, 0.175); group.add(back);
+                const legGeo = new THREE.CylinderGeometry(0.02, 0.02, 0.45);
+                const legMat = new THREE.MeshLambertMaterial({ color: 0x555555 });
+                [[-0.15,-0.15],[0.15,-0.15],[-0.15,0.15],[0.15,0.15]].forEach(pos => {
+                    const leg = new THREE.Mesh(legGeo, legMat); leg.position.set(pos[0], 0.225, pos[1]); group.add(leg);
+                });
+            }
+
+            group.position.set(x, 0, z);
+            group.userData.type = isTable ? 'desk' : 'chair';
+            
+            const box = new THREE.Box3().setFromObject(group);
+            const size = box.getSize(new THREE.Vector3());
+            const center = box.getCenter(new THREE.Vector3()).sub(group.position);
+            const hitboxMesh = new THREE.Mesh(new THREE.BoxGeometry(size.x, size.y, size.z), new THREE.MeshBasicMaterial({ visible: false }));
+            hitboxMesh.position.copy(center);
+            group.add(hitboxMesh); 
+            group.userData.hitbox = hitboxMesh;
+
+            scene.add(group);
+            draggableObjects.push(group);
+            walkables.push(topMesh); 
+        }
+
+        function buildDesks() {
+            createFurniture(3, -7, true); createFurniture(3, -6.3, false);
+            for(let row = 0; row < 3; row++) {
+                createFurniture(-6, -2 + row * 2.5, true); createFurniture(-6, -1.3 + row * 2.5, false);
+                createFurniture(-4, -2 + row * 2.5, true); createFurniture(-4, -1.3 + row * 2.5, false);
+                createFurniture(4, -2 + row * 2.5, true); createFurniture(4, -1.3 + row * 2.5, false);
+                createFurniture(6, -2 + row * 2.5, true); createFurniture(6, -1.3 + row * 2.5, false);
+            }
+        }
+
+        function createZPole(x, z) {
+            const canvas = document.createElement('canvas');
+            canvas.width = 128; canvas.height = 1024;
+            const ctx = canvas.getContext('2d');
+            const stripeHeight = 1024 / 8;
+            
+            ctx.fillStyle = '#1e90ff';
+            ctx.fillRect(0, 0, 128, 1024);
+            
+            for(let i=0; i<8; i++){
+                const lineY = 1024 - (i+1)*stripeHeight;
+                ctx.beginPath(); ctx.moveTo(0, lineY); ctx.lineTo(128, lineY);
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.4)'; ctx.lineWidth = 2; ctx.stroke();
+
+                ctx.fillStyle = '#000000'; ctx.font = "bold 44px Arial";
+                ctx.textBaseline = 'middle'; ctx.textAlign = 'center';
+                ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 6;
+                ctx.strokeText(i+1, 64, lineY); ctx.fillText(i+1, 64, lineY);
+            }
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(1, 1);
+
+            const group = new THREE.Group();
+            const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 8, 16), new THREE.MeshLambertMaterial({ map: tex }));
+            pole.position.y = 4; 
+            group.add(pole);
+            
+            group.position.set(x, 0, z);
+            group.userData.type = 'pole'; // Identificador para la guía de caída
+
+            const hitboxMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 8), new THREE.MeshBasicMaterial({ visible: false }));
+            hitboxMesh.position.y = 4;
+            group.add(hitboxMesh);
+            group.userData.hitbox = hitboxMesh;
+
+            scene.add(group);
+            draggableObjects.push(group);
+            walkables.push(pole); 
+        }
+
+        function buildMathAxes() {
+            const xMat = new THREE.MeshBasicMaterial({ color: 0xff0000, side: THREE.DoubleSide });
+            const xAxis = new THREE.Mesh(new THREE.PlaneGeometry(ROOM_SIZE, 0.15), xMat);
+            xAxis.rotation.x = -Math.PI / 2; xAxis.position.set(0, 0.015, 0); scene.add(xAxis);
+
+            const yMat = new THREE.MeshBasicMaterial({ color: 0x00ff00, side: THREE.DoubleSide });
+            const yAxis = new THREE.Mesh(new THREE.PlaneGeometry(0.15, ROOM_SIZE), yMat);
+            yAxis.rotation.x = -Math.PI / 2; yAxis.position.set(0, 0.015, 0); scene.add(yAxis);
+
+            const originCircle = new THREE.Mesh(new THREE.CircleGeometry(0.1, 32), new THREE.MeshBasicMaterial({ color: 0xffff00 }));
+            originCircle.rotation.x = -Math.PI / 2;
+            originCircle.position.set(0, 0.018, 0);
+            scene.add(originCircle);
+
+            const canvasText = document.createElement('canvas');
+            canvasText.width = 128; canvasText.height = 64;
+            const ctxT = canvasText.getContext('2d');
+            ctxT.fillStyle = '#ffffff';
+            ctxT.font = 'bold 36px Arial';
+            ctxT.textAlign = 'center'; ctxT.textBaseline = 'middle';
+            ctxT.strokeStyle = '#000000'; ctxT.lineWidth = 4;
+            ctxT.strokeText('(0,0)', 64, 32); ctxT.fillText('(0,0)', 64, 32);
+            
+            const originTextMat = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(canvasText), transparent: true });
+            const originTextMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.2), originTextMat);
+            originTextMesh.rotation.x = -Math.PI / 2;
+            originTextMesh.position.set(0, 0.02, 0.25); 
+            scene.add(originTextMesh);
+
+            createZPole(3, 2); createZPole(-2, -4); createZPole(5, -1); createZPole(-4, 3);
+        }
+
+        // ==========================================
+        // HERRAMIENTAS Y LÓGICA
+        // ==========================================
+        function getCenterRaycast(targets) {
+            raycaster.setFromCamera(new THREE.Vector2(0,0), camera);
+            return raycaster.intersectObjects(targets, true);
+        }
+
+        function grabObject() {
+            const hitboxes = draggableObjects.map(obj => obj.userData.hitbox);
+            const intersects = getCenterRaycast(hitboxes);
+            if (intersects.length > 0) grabbedObject = intersects[0].object.parent; 
+        }
+
+        function releaseObject() {
+            if (grabbedObject) {
+                raycaster.set(grabbedObject.position, new THREE.Vector3(0, -1, 0));
+                const validWalkables = walkables.filter(w => {
+                    let parent = w;
+                    while(parent) { if(parent === grabbedObject) return false; parent = parent.parent; }
+                    return true;
+                });
+                const intersects = raycaster.intersectObjects(validWalkables, false);
+                if (intersects.length > 0 && intersects[0].distance > 0) {
+                    grabbedObject.position.y = intersects[0].point.y;
+                } else {
+                    grabbedObject.position.y = 0;
+                }
+                grabbedObject = null;
+            }
+        }
+
+        function deleteTargetObject() {
+            if (grabbedObject) {
+                destroyObject(grabbedObject);
+                grabbedObject = null;
+                return;
+            }
+            const hitboxes = draggableObjects.map(obj => obj.userData.hitbox);
+            const intersects = getCenterRaycast(hitboxes);
+            if (intersects.length > 0) {
+                destroyObject(intersects[0].object.parent);
+            } else {
+                const vectorArrows = drawnVectors.map(v => v.arrowObj);
+                const geometries = [];
+                vectorArrows.forEach(a => { geometries.push(a.line); geometries.push(a.cone); });
+                const vIntersects = getCenterRaycast(geometries);
+                if(vIntersects.length > 0) {
+                    let targetArrow = vIntersects[0].object.parent;
+                    destroyObject(targetArrow);
+                }
+            }
+        }
+
+        function destroyObject(obj) {
+            scene.remove(obj);
+            draggableObjects = draggableObjects.filter(o => o !== obj);
+            airplanes = airplanes.filter(p => p.mesh !== obj);
+            cars = cars.filter(c => c.mesh !== obj);
+            walkables = walkables.filter(w => {
+                let parent = w;
+                while(parent) { if(parent === obj) return false; parent = parent.parent; }
+                return true;
+            });
+            
+            let vIndex = drawnVectors.findIndex(v => v.arrowObj === obj);
+            if(vIndex > -1) {
+                drawnVectors.splice(vIndex, 1);
+                refreshBoard();
+            }
+        }
+
+        function getPlayerGroundHeight(pos) {
+            raycaster.set(pos, new THREE.Vector3(0, -1, 0));
+            const validWalkables = walkables.filter(w => {
+                let parent = w;
+                while(parent) { if(parent === grabbedObject) return false; parent = parent.parent; }
+                return true;
+            });
+            const hits = raycaster.intersectObjects(validWalkables, false);
+            for(let hit of hits) {
+                if(hit.distance > 0 && hit.point.y <= pos.y - 0.5) return hit.point.y;
+            }
+            return 0; 
+        }
+
+        function checkPlayerWallCollision(pos) {
+            const pBox = new THREE.Box3(
+                new THREE.Vector3(pos.x - 0.25, pos.y - 1.5, pos.z - 0.25),
+                new THREE.Vector3(pos.x + 0.25, pos.y + 0.2, pos.z + 0.25)
+            );
+            for (let box of staticHitboxes) if (pBox.intersectsBox(box)) return true;
+            for (let obj of draggableObjects) {
+                if (obj === grabbedObject) continue;
+                const objBox = new THREE.Box3().setFromObject(obj.userData.hitbox);
+                if (pBox.intersectsBox(objBox)) return true;
+            }
+            return false;
+        }
+
+        // --- Vehículos ---
+        function createAirplaneMesh() {
+            const group = new THREE.Group();
+            const mat = new THREE.MeshLambertMaterial({ color: 0x00ffff });
+            const wingMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
+
+            const fuselage = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.5, 8).rotateX(-Math.PI / 2), mat);
+            group.add(fuselage);
+            const wings = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.02, 0.15), wingMat);
+            wings.position.set(0, 0, 0.05); group.add(wings);
+            const tail = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.02, 0.1), wingMat);
+            tail.position.set(0, 0.05, 0.2); group.add(tail);
+            const fin = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.15, 0.1), mat);
+            fin.position.set(0, 0.1, 0.2); group.add(fin);
+
+            return group;
+        }
+
+        function handleAirplaneTool() {
+            const intersects = getCenterRaycast(walkables);
+            if (intersects.length > 0) {
+                const point = intersects[0].point;
+                if (!airplaneStartPoint) {
+                    airplaneStartPoint = point.clone();
+                    airplaneMarker = new THREE.Mesh(new THREE.SphereGeometry(0.1, 16, 16), new THREE.MeshBasicMaterial({ color: 0x00ffff }));
+                    airplaneMarker.position.copy(airplaneStartPoint);
+                    scene.add(airplaneMarker);
+                } else {
+                    const endPoint = point.clone();
+                    launchAirplane(airplaneStartPoint, endPoint);
+                    resetAirplaneStart();
+                }
+            }
+        }
+
+        function resetAirplaneStart() {
+            airplaneStartPoint = null;
+            if (airplaneMarker) { scene.remove(airplaneMarker); airplaneMarker = null; }
+        }
+
+        function launchAirplane(start, end) {
+            const dir = new THREE.Vector3().subVectors(end, start);
+            const distance = dir.length();
+            if (distance < 0.1) return; 
+            
+            const planeGroup = createAirplaneMesh();
+            planeGroup.position.copy(start);
+            planeGroup.lookAt(end);
+            
+            const hitboxMesh = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.5, 0.8), new THREE.MeshBasicMaterial({visible: false}));
+            planeGroup.add(hitboxMesh);
+            planeGroup.userData.hitbox = hitboxMesh;
+            draggableObjects.push(planeGroup);
+
+            scene.add(planeGroup);
+            airplanes.push({ mesh: planeGroup, start: start.clone(), end: end.clone(), distance: distance, progress: 0 });
+        }
+
+        function updateAirplanes(delta) {
+            let moving = false;
+            for (let i = airplanes.length - 1; i >= 0; i--) {
+                const p = airplanes[i];
+                if (p.progress < 1) {
+                    moving = true;
+                    p.progress += (7.0 * delta) / p.distance;
+                    if (p.progress >= 1) p.progress = 1;
+                    p.mesh.position.lerpVectors(p.start, p.end, p.progress);
+                }
+            }
+            return moving;
+        }
+
+        function createCarMesh() {
+            const group = new THREE.Group();
+            const bodyMat = new THREE.MeshLambertMaterial({ color: 0xff3333 }); 
+            const blackMat = new THREE.MeshLambertMaterial({ color: 0x111111 });
+
+            const body = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.15, 0.25), bodyMat);
+            body.position.y = 0.1; group.add(body);
+            const cabin = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.15, 0.2), bodyMat);
+            cabin.position.set(-0.05, 0.25, 0); group.add(cabin);
+
+            const wheelGeo = new THREE.CylinderGeometry(0.08, 0.08, 0.04, 16);
+            wheelGeo.rotateX(Math.PI / 2);
+            [[0.15, 0.08, 0.15], [0.15, 0.08, -0.15], [-0.15, 0.08, 0.15], [-0.15, 0.08, -0.15]].forEach(pos => {
+                const w = new THREE.Mesh(wheelGeo, blackMat);
+                w.position.set(...pos); group.add(w);
+            });
+            return group;
+        }
+
+        function handleCarTool() {
+            const intersects = getCenterRaycast(walkables);
+            if (intersects.length > 0) {
+                const point = intersects[0].point;
+                if (!carStartPoint) {
+                    carStartPoint = point.clone();
+                    carMarker = new THREE.Mesh(new THREE.SphereGeometry(0.1, 16, 16), new THREE.MeshBasicMaterial({ color: 0xff3333 }));
+                    carMarker.position.copy(carStartPoint);
+                    scene.add(carMarker);
+                } else {
+                    const endPoint = point.clone();
+                    launchCar(carStartPoint, endPoint);
+                    resetCarStart();
+                }
+            }
+        }
+
+        function resetCarStart() {
+            carStartPoint = null;
+            if (carMarker) { scene.remove(carMarker); carMarker = null; }
+        }
+
+        function launchCar(start, end) {
+            const dir = new THREE.Vector3().subVectors(end, start);
+            const distance = dir.length();
+            if (distance < 0.1) return; 
+            
+            const carGroup = createCarMesh();
+            carGroup.position.copy(start);
+            carGroup.lookAt(end);
+            
+            const hitboxMesh = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.4, 0.6), new THREE.MeshBasicMaterial({visible: false}));
+            carGroup.add(hitboxMesh);
+            carGroup.userData.hitbox = hitboxMesh;
+            draggableObjects.push(carGroup);
+
+            scene.add(carGroup);
+            cars.push({ mesh: carGroup, start: start.clone(), end: end.clone(), distance: distance, progress: 0 });
+        }
+
+        function updateCars(delta) {
+            let moving = false;
+            for (let i = cars.length - 1; i >= 0; i--) {
+                const c = cars[i];
+                if (c.progress < 1) {
+                    moving = true;
+                    c.progress += (5.0 * delta) / c.distance;
+                    if (c.progress >= 1) c.progress = 1;
+                    c.mesh.position.lerpVectors(c.start, c.end, c.progress);
+                }
+            }
+            return moving;
+        }
+
+        // --- Vectores (Lana) ---
+        function handleVectorTool() {
+            const intersects = getCenterRaycast(walkables);
+            if (intersects.length > 0) {
+                const point = intersects[0].point;
+                if (!vectorStartPoint) {
+                    vectorStartPoint = point.clone();
+                    vectorMarker = new THREE.Mesh(new THREE.SphereGeometry(0.08, 16, 16), new THREE.MeshBasicMaterial({ color: 0xff00ff }));
+                    vectorMarker.position.copy(vectorStartPoint);
+                    scene.add(vectorMarker);
+                } else {
+                    const dir = new THREE.Vector3().subVectors(point, vectorStartPoint);
+                    const length = dir.length();
+                    if (length > 0.1) {
+                        dir.normalize();
+                        const arrow = new THREE.ArrowHelper(dir, vectorStartPoint, length, 0xff00ff, 0.5, 0.2);
+                        arrow.line.material.linewidth = 4; 
+                        scene.add(arrow);
+                        
+                        drawnVectors.push({ start: vectorStartPoint.clone(), end: point.clone(), arrowObj: arrow });
+                        refreshBoard(); 
+                    }
+                    resetVectorStart();
+                }
+            }
+        }
+
+        function resetVectorStart() {
+            vectorStartPoint = null;
+            if (vectorMarker) { scene.remove(vectorMarker); vectorMarker = null; }
+        }
+
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            const time = performance.now();
+
+            if (controls.isLocked) {
+                const delta = (time - prevTime) / 1000;
+
+                if (isMouseDown && (currentTool === 2 || currentTool === 3)) drawOnBoard();
+
+                if (grabbedObject) {
+                    const targetPos = new THREE.Vector3(0, 0, -3).applyMatrix4(camera.matrixWorld);
+                    targetPos.y = Math.max(0.5, targetPos.y); 
+                    grabbedObject.position.lerp(targetPos, 15 * delta);
+
+                    // --- GUÍA DE CAÍDA DINÁMICA ---
+                    raycaster.set(grabbedObject.position, new THREE.Vector3(0, -1, 0));
+                    const validWalkables = walkables.filter(w => {
+                        let parent = w;
+                        while(parent) { if(parent === grabbedObject) return false; parent = parent.parent; }
+                        return true;
+                    });
+                    const hits = raycaster.intersectObjects(validWalkables, false);
+                    if (hits.length > 0) {
+                        dropGuide.position.copy(hits[0].point);
+                        dropGuide.position.y += 0.02; 
+                        
+                        // Si es varilla, achicamos la mira al grosor de esta.
+                        if (grabbedObject.userData.type === 'pole') {
+                            dropGuide.scale.set(0.3, 0.3, 1);
+                        } else {
+                            dropGuide.scale.set(1, 1, 1);
+                        }
+                        dropGuide.visible = true;
+                    } else {
+                        dropGuide.visible = false;
+                    }
+                } else {
+                    dropGuide.visible = false;
+                }
+
+                velocity.x -= velocity.x * 10.0 * delta;
+                velocity.z -= velocity.z * 10.0 * delta;
+                velocity.y -= 9.8 * 2.5 * delta; 
+
+                direction.z = Number(moveForward) - Number(moveBackward);
+                direction.x = Number(moveRight) - Number(moveLeft);
+                direction.normalize();
+
+                const speed = 40.0;
+                if (moveForward || moveBackward) velocity.z -= direction.z * speed * delta;
+                if (moveLeft || moveRight) velocity.x -= direction.x * speed * delta;
+
+                const currentPos = controls.getObject().position;
+
+                controls.moveRight(-velocity.x * delta);
+                if (checkPlayerWallCollision(currentPos)) controls.moveRight(velocity.x * delta); 
+                
+                controls.moveForward(-velocity.z * delta);
+                if (checkPlayerWallCollision(currentPos)) controls.moveForward(velocity.z * delta);
+
+                currentPos.y += velocity.y * delta;
+                const groundY = getPlayerGroundHeight(currentPos);
+                
+                if (currentPos.y < groundY + 1.6) {
+                    velocity.y = 0;
+                    currentPos.y = groundY + 1.6;
+                    canJump = true;
+                } else {
+                    canJump = false; 
+                }
+
+                let vehiclesMoving = updateAirplanes(delta) || updateCars(delta);
+                // Refrescar el tablero si hay vehículos moviéndose y los rastros están activos
+                if (vehiclesMoving && showVehicleDots) {
+                    refreshBoard();
+                }
+            }
+
+            prevTime = time;
+            renderer.render(scene, camera);
+        }
+    </script>
+</body>
+</html>
